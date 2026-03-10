@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lステップ API連携 — マンション図解</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: linear-gradient(180deg, #87CEEB 0%, #D4ECFA 40%, #90A955 95%, #6B8E3E 100%);
+    min-height: 100vh;
+    padding: 30px 20px 60px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  h1 {
+    font-size: 24px;
+    font-weight: 900;
+    color: #2D3436;
+    text-align: center;
+    margin-bottom: 4px;
+    text-shadow: 0 1px 2px rgba(255,255,255,0.6);
+  }
+  .subtitle {
+    font-size: 13px;
+    color: #555;
+    text-align: center;
+    margin-bottom: 30px;
+  }
+
+  /* 雲 */
+  .clouds {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 120px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .cloud {
+    position: absolute;
+    background: white;
+    border-radius: 50%;
+    opacity: 0.5;
+  }
+
+  .scene {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 880px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  /* ========== お客様エリア ========== */
+  .customer-area {
+    display: flex;
+    align-items: flex-end;
+    gap: 20px;
+    margin-bottom: 10px;
+    width: 100%;
+    justify-content: flex-start;
+    padding-left: 20px;
+  }
+  .customer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .customer .emoji { font-size: 56px; }
+  .customer .label {
+    background: #4CAF50;
+    color: white;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 14px;
+    border-radius: 10px;
+    margin-top: 4px;
+  }
+
+  /* LINE吹き出し */
+  .bubble {
+    background: #4FC3F7;
+    color: white;
+    padding: 10px 18px;
+    border-radius: 16px 16px 16px 4px;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    max-width: 250px;
+    position: relative;
+    margin-bottom: 10px;
+  }
+  .bubble small {
+    display: block;
+    font-size: 10px;
+    font-weight: 400;
+    opacity: 0.85;
+    margin-top: 3px;
+  }
+
+  /* ========== 配達員 ========== */
+  .delivery-lane {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding-left: 60px;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .delivery-arrow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .arrow-line {
+    width: 60px;
+    height: 3px;
+    background: repeating-linear-gradient(90deg, #FF9800 0, #FF9800 8px, transparent 8px, transparent 14px);
+  }
+  .arrow-head {
+    width: 0; height: 0;
+    border-top: 8px solid transparent;
+    border-bottom: 8px solid transparent;
+    border-left: 14px solid #FF9800;
+  }
+  .delivery-person {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #FFF3E0;
+    border: 2px solid #FF9800;
+    border-radius: 40px;
+    padding: 6px 18px 6px 8px;
+  }
+  .delivery-person .emoji { font-size: 32px; }
+  .delivery-person .info {
+    font-size: 12px;
+  }
+  .delivery-person .info strong {
+    color: #E65100;
+    font-size: 13px;
+    display: block;
+  }
+  .delivery-person .info span {
+    color: #BF360C;
+    font-size: 10px;
+  }
+
+  /* ========== マンション建物 ========== */
+  .building {
+    width: 100%;
+    background: #78909C;
+    border-radius: 12px 12px 0 0;
+    border: 3px solid #546E7A;
+    overflow: hidden;
+    box-shadow: 4px 6px 20px rgba(0,0,0,0.2);
+  }
+  .building-roof {
+    background: #37474F;
+    padding: 12px 20px;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 900;
+    color: white;
+    letter-spacing: 2px;
+  }
+  .building-inside {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* 管理人室 */
+  .manager-room {
+    background: linear-gradient(135deg, #E3F2FD, #BBDEFB);
+    border: 2.5px solid #64B5F6;
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .manager-room .room-header {
+    background: #1976D2;
+    color: white;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .manager-room .room-body {
+    padding: 16px;
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .manager-room .emoji-big { font-size: 52px; }
+  .manager-tasks {
+    flex: 1;
+    min-width: 200px;
+  }
+  .manager-tasks h3 {
+    font-size: 14px;
+    color: #1565C0;
+    margin-bottom: 8px;
+  }
+  .manager-tasks p {
+    font-size: 12px;
+    color: #1976D2;
+    line-height: 1.8;
+  }
+  .task-arrow {
+    display: inline-block;
+    color: #64B5F6;
+    margin-right: 4px;
+  }
+
+  /* 部屋グリッド */
+  .rooms-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  /* 各部屋の共通 */
+  .room {
+    border-radius: 14px;
+    overflow: hidden;
+    border-width: 2.5px;
+    border-style: solid;
+    position: relative;
+  }
+  .room .room-header {
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    color: white;
+  }
+  .room .room-body {
+    padding: 14px;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
+  /* APIドアバッジ */
+  .door-badge {
+    position: absolute;
+    top: 40px;
+    right: 10px;
+    z-index: 2;
+  }
+  .door {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .door-icon {
+    width: 36px;
+    height: 48px;
+    background: linear-gradient(180deg, #D4763A, #A85C2A);
+    border: 2px solid #8D4E24;
+    border-radius: 4px 4px 0 0;
+    position: relative;
+    box-shadow: 2px 2px 6px rgba(0,0,0,0.2);
+  }
+  .door-knob {
+    position: absolute;
+    right: 5px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 7px;
+    height: 7px;
+    background: #FFD54F;
+    border-radius: 50%;
+    border: 1px solid #A85C2A;
+  }
+  .door-label {
+    background: #FF5722;
+    color: white;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 8px;
+    white-space: nowrap;
+  }
+
+  /* Lステップ部屋 */
+  .room-lstep {
+    background: #F3E5F5;
+    border-color: #BA68C8;
+  }
+  .room-lstep .room-header { background: #9C27B0; }
+  .room-lstep .room-body { color: #6A1B9A; }
+
+  /* スプシ部屋 */
+  .room-spreadsheet {
+    background: #E8F5E9;
+    border-color: #66BB6A;
+  }
+  .room-spreadsheet .room-header { background: #388E3C; }
+  .room-spreadsheet .room-body { color: #2E7D32; }
+
+  /* AI部屋 */
+  .room-ai {
+    background: #FFF3E0;
+    border-color: #FFA726;
+  }
+  .room-ai .room-header { background: #F57C00; }
+  .room-ai .room-body { color: #E65100; }
+
+  /* 担当者部屋 */
+  .room-staff {
+    background: #E0F7FA;
+    border-color: #4DD0E1;
+  }
+  .room-staff .room-header { background: #00838F; }
+  .room-staff .room-body { color: #00695C; }
+
+  /* スプシ風テーブル */
+  .mini-sheet {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+    font-size: 10px;
+  }
+  .mini-sheet th, .mini-sheet td {
+    border: 1px solid #A5D6A7;
+    padding: 3px 6px;
+    text-align: left;
+  }
+  .mini-sheet th {
+    background: #C8E6C9;
+    font-weight: 700;
+  }
+  .mini-sheet td {
+    background: white;
+  }
+
+  /* ========== 矢印（管理人→各部屋） ========== */
+  .arrows-section {
+    display: flex;
+    justify-content: space-around;
+    padding: 0 40px;
+    margin: -4px 0;
+  }
+  .arrow-down {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+  .arrow-down .shaft {
+    width: 3px;
+    height: 20px;
+    background: var(--c);
+  }
+  .arrow-down .head {
+    width: 0; height: 0;
+    border-left: 7px solid transparent;
+    border-right: 7px solid transparent;
+    border-top: 10px solid var(--c);
+  }
+  .arrow-down .arrow-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--c);
+    margin-top: 2px;
+  }
+
+  /* ========== 返信の矢印（建物外） ========== */
+  .reply-section {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding-left: 20px;
+    gap: 10px;
+    margin-top: 14px;
+    margin-bottom: 10px;
+  }
+  .reply-arrow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .reply-arrow .arrow-line {
+    background: repeating-linear-gradient(90deg, #9C27B0 0, #9C27B0 8px, transparent 8px, transparent 14px);
+  }
+  .reply-arrow .arrow-head {
+    border-left: none;
+    border-right: 14px solid #9C27B0;
+    transform: rotate(180deg);
+  }
+  .reply-bubble {
+    background: #CE93D8;
+    color: white;
+    padding: 8px 16px;
+    border-radius: 4px 16px 16px 16px;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  }
+  .reply-bubble small {
+    display: block;
+    font-weight: 400;
+    font-size: 10px;
+    opacity: 0.85;
+    margin-top: 2px;
+  }
+
+  /* ========== 凡例 ========== */
+  .legend {
+    width: 100%;
+    max-width: 880px;
+    background: white;
+    border-radius: 16px;
+    padding: 24px 28px;
+    margin-top: 24px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  }
+  .legend h2 {
+    font-size: 16px;
+    font-weight: 900;
+    color: #2D3436;
+    margin-bottom: 16px;
+    text-align: center;
+  }
+  .legend-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 24px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .legend-item .icon {
+    font-size: 28px;
+    flex-shrink: 0;
+    width: 36px;
+    text-align: center;
+  }
+  .legend-item .text strong {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 2px;
+  }
+  .legend-item .text span {
+    font-size: 11px;
+    color: #636E72;
+    line-height: 1.5;
+  }
+
+  .key-point {
+    margin-top: 18px;
+    background: #FFF8E1;
+    border: 1.5px solid #FFE082;
+    border-radius: 12px;
+    padding: 14px 18px;
+    font-size: 13px;
+    color: #6D4C00;
+    line-height: 1.7;
+    text-align: center;
+  }
+  .key-point strong { color: #E65100; }
+
+  /* ========== 例フローセクション ========== */
+  .flows-area {
+    width: 100%;
+    max-width: 880px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    margin-top: 32px;
+  }
+  .flows-title {
+    text-align: center;
+    font-size: 22px;
+    font-weight: 900;
+    color: #2D3436;
+    text-shadow: 0 1px 2px rgba(255,255,255,0.6);
+  }
+
+  .flow-card {
+    background: white;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 3px 16px rgba(0,0,0,0.1);
+  }
+  .flow-card-header {
+    padding: 14px 24px;
+    color: white;
+    font-size: 16px;
+    font-weight: 900;
+  }
+  .flow-card-header small {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    opacity: 0.85;
+    margin-top: 3px;
+  }
+  .flow-card-body {
+    padding: 24px;
+  }
+
+  /* フローステップ */
+  .flow-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .fstep {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+  }
+  .fstep-left {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 56px;
+    flex-shrink: 0;
+  }
+  .fstep-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    border: 3px solid;
+    flex-shrink: 0;
+  }
+  .fstep-line {
+    width: 3px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+  .fstep-right {
+    flex: 1;
+    padding: 4px 0 24px;
+  }
+  .fstep-who {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+  .fstep-action {
+    font-size: 14px;
+    font-weight: 700;
+    color: #2D3436;
+    margin-bottom: 4px;
+  }
+  .fstep-detail {
+    font-size: 12px;
+    color: #636E72;
+    line-height: 1.5;
+  }
+  .fstep-msg {
+    margin-top: 8px;
+    background: #F5F6F7;
+    border-left: 3px solid #CCC;
+    padding: 8px 14px;
+    border-radius: 0 10px 10px 0;
+    font-size: 13px;
+    color: #444;
+    font-weight: 500;
+  }
+  .fstep-msg.green-msg { border-left-color: #66BB6A; background: #F1F8E9; }
+  .fstep-msg.purple-msg { border-left-color: #AB47BC; background: #F9F0FC; }
+  .fstep-msg.orange-msg { border-left-color: #FFA726; background: #FFF8E7; }
+
+  /* ステップカラー */
+  .fc-green .fstep-icon { background: #E8F5E9; border-color: #66BB6A; }
+  .fc-green .fstep-line { background: #A5D6A7; }
+  .fc-green .fstep-who { color: #2E7D32; }
+  .fc-orange .fstep-icon { background: #FFF3E0; border-color: #FFA726; }
+  .fc-orange .fstep-line { background: #FFCC80; }
+  .fc-orange .fstep-who { color: #E65100; }
+  .fc-blue .fstep-icon { background: #E3F2FD; border-color: #42A5F5; }
+  .fc-blue .fstep-line { background: #90CAF9; }
+  .fc-blue .fstep-who { color: #1565C0; }
+  .fc-purple .fstep-icon { background: #F3E5F5; border-color: #AB47BC; }
+  .fc-purple .fstep-line { background: #CE93D8; }
+  .fc-purple .fstep-who { color: #7B1FA2; }
+  .fc-cyan .fstep-icon { background: #E0F7FA; border-color: #26C6DA; }
+  .fc-cyan .fstep-line { background: #80DEEA; }
+  .fc-cyan .fstep-who { color: #00838F; }
+  .fc-red .fstep-icon { background: #FCE4EC; border-color: #EF5350; }
+  .fc-red .fstep-line { background: #EF9A9A; }
+  .fc-red .fstep-who { color: #C62828; }
+
+  /* フロー結果ボックス */
+  .flow-result {
+    margin-top: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .result-box {
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .result-box strong {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+  .result-customer {
+    background: #E8F5E9;
+    border: 1.5px solid #A5D6A7;
+    color: #2E7D32;
+  }
+  .result-staff {
+    background: #E3F2FD;
+    border: 1.5px solid #90CAF9;
+    color: #1565C0;
+  }
+
+  @media (max-width: 600px) {
+    .rooms-row { grid-template-columns: 1fr; }
+    .legend-grid { grid-template-columns: 1fr; }
+    .manager-room .room-body { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Lステップ API連携の仕組み</h1>
+<p class="subtitle">Addness窓口 — マンションに例えるとこうなる</p>
+
+<div class="scene">
+
+  <!-- お客様 + 吹き出し -->
+  <div class="customer-area">
+    <div class="customer">
+      <div class="emoji">😊</div>
+      <div class="label">お客様</div>
+    </div>
+    <div>
+      <div class="bubble">
+        「請求書を再発行してほしい」
+        <small>📱 LINEメッセージ</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- 配達員 -->
+  <div class="delivery-lane">
+    <div class="delivery-arrow">
+      <div class="arrow-line"></div>
+      <div class="arrow-head"></div>
+    </div>
+    <div class="delivery-person">
+      <div class="emoji">🏃</div>
+      <div class="info">
+        <strong>Webhook転送 ＝ 配達員</strong>
+        <span>お客様の手紙を管理人室まで届ける</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- マンション建物 -->
+  <div class="building">
+    <div class="building-roof">🏢 マンション（自動化システム全体）</div>
+    <div class="building-inside">
+
+      <!-- 管理人室 -->
+      <div class="manager-room">
+        <div class="room-header">🧑‍💼 管理人室 ＝ GAS（Google Apps Script）</div>
+        <div class="room-body">
+          <div class="emoji-big">🧑‍💼</div>
+          <div class="manager-tasks">
+            <h3>管理人の仕事</h3>
+            <p>
+              ① 配達員から手紙（メッセージ）を受け取る<br>
+              ② 内容を読んで判断する<br>
+              ③ 各部屋に指示を出す<br><br>
+              <span class="task-arrow">→</span>記録が必要なら → 📋 スプシの部屋へ<br>
+              <span class="task-arrow">→</span>返信が必要なら → 💬 Lステップの部屋へ（🚪APIドア経由）<br>
+              <span class="task-arrow">→</span>AI判断が必要なら → 🤖 AIの部屋へ<br>
+              <span class="task-arrow">→</span>人の判断が必要なら → 👨‍💻 担当者の部屋へ
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 矢印 -->
+      <div class="arrows-section">
+        <div class="arrow-down" style="--c: #9C27B0;">
+          <div class="shaft"></div><div class="head"></div>
+          <div class="arrow-label">返信指示</div>
+        </div>
+        <div class="arrow-down" style="--c: #388E3C;">
+          <div class="shaft"></div><div class="head"></div>
+          <div class="arrow-label">記録指示</div>
+        </div>
+        <div class="arrow-down" style="--c: #F57C00;">
+          <div class="shaft"></div><div class="head"></div>
+          <div class="arrow-label">回答依頼</div>
+        </div>
+        <div class="arrow-down" style="--c: #00838F;">
+          <div class="shaft"></div><div class="head"></div>
+          <div class="arrow-label">確認依頼</div>
+        </div>
+      </div>
+
+      <!-- 各部屋 -->
+      <div class="rooms-row">
+        <!-- Lステップ -->
+        <div class="room room-lstep">
+          <div class="door-badge">
+            <div class="door">
+              <div class="door-icon"><div class="door-knob"></div></div>
+              <div class="door-label">🚪 APIドア</div>
+            </div>
+          </div>
+          <div class="room-header">💬 Lステップの部屋</div>
+          <div class="room-body">
+            お客様へのLINE送信を担当<br><br>
+            管理人の指示を<strong>APIドア</strong>経由で受け取り：<br>
+            ・テンプレートメッセージを送信<br>
+            ・タグを更新<br>
+            ・リマインド配信
+          </div>
+        </div>
+
+        <!-- スプシ -->
+        <div class="room room-spreadsheet">
+          <div class="room-header">📋 スプシの部屋（記録簿）</div>
+          <div class="room-body">
+            問い合わせの記録簿<br>
+            管理人が自動で書き込む
+            <table class="mini-sheet">
+              <tr><th>日時</th><th>顧客名</th><th>内容</th><th>状態</th></tr>
+              <tr><td>3/10</td><td>田中様</td><td>請求書再発行</td><td>対応中</td></tr>
+              <tr><td>3/9</td><td>鈴木様</td><td>解約相談</td><td>完了</td></tr>
+            </table>
+          </div>
+        </div>
+
+        <!-- AI -->
+        <div class="room room-ai">
+          <div class="door-badge">
+            <div class="door">
+              <div class="door-icon"><div class="door-knob"></div></div>
+              <div class="door-label">🚪 APIドア</div>
+            </div>
+          </div>
+          <div class="room-header">🤖 AIの部屋（専門家）</div>
+          <div class="room-body">
+            複雑な問い合わせの回答を考える<br><br>
+            管理人から「これ答えて」と依頼されると<br>
+            最適な回答を生成して返す<br><br>
+            例：解約手続きの案内文を生成
+          </div>
+        </div>
+
+        <!-- 担当者 -->
+        <div class="room room-staff">
+          <div class="room-header">👨‍💻 担当者の部屋</div>
+          <div class="room-body">
+            人の判断が必要な対応を担当<br><br>
+            管理人から「確認してください」と通知が来る<br><br>
+            対応完了 → スプシに記入<br>
+            → GASが検知 → お客様に自動通知
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 返信 -->
+  <div class="reply-section">
+    <div class="reply-bubble">
+      Lステップから自動返信が届く 💬<br>
+      <small>「お問い合わせを受け付けました。担当より対応いたします」</small>
+    </div>
+    <div class="reply-arrow">
+      <div class="arrow-head"></div>
+      <div class="arrow-line"></div>
+    </div>
+    <div style="font-size: 32px;">😊</div>
+  </div>
+
+</div>
+
+<!-- 凡例 -->
+<div class="legend">
+  <h2>登場人物まとめ</h2>
+  <div class="legend-grid">
+    <div class="legend-item">
+      <div class="icon">😊</div>
+      <div class="text">
+        <strong>お客様 ＝ 住人</strong>
+        <span>LINEでメッセージを送る人</span>
+      </div>
+    </div>
+    <div class="legend-item">
+      <div class="icon">🏃</div>
+      <div class="text">
+        <strong style="color: #E65100;">Webhook転送 ＝ 配達員</strong>
+        <span>手紙を管理人室まで届ける<br>（Lステップ → 外への一方通行）</span>
+      </div>
+    </div>
+    <div class="legend-item">
+      <div class="icon">🧑‍💼</div>
+      <div class="text">
+        <strong style="color: #1565C0;">GAS ＝ 管理人</strong>
+        <span>手紙を読んで判断し、各部屋に指示を出す頭脳</span>
+      </div>
+    </div>
+    <div class="legend-item">
+      <div class="icon">🚪</div>
+      <div class="text">
+        <strong style="color: #D84315;">APIドア ＝ 部屋の入口</strong>
+        <span>外から部屋に指示を届ける鍵付きドア<br>（外 → Lステップへの一方通行）</span>
+      </div>
+    </div>
+    <div class="legend-item">
+      <div class="icon">💬</div>
+      <div class="text">
+        <strong style="color: #7B1FA2;">Lステップ ＝ LINE送信係の部屋</strong>
+        <span>APIドアから指示を受けてお客様にLINEを送る</span>
+      </div>
+    </div>
+    <div class="legend-item">
+      <div class="icon">📋</div>
+      <div class="text">
+        <strong style="color: #2E7D32;">スプシ ＝ 記録簿の部屋</strong>
+        <span>問い合わせ内容と対応状況を記録・管理</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="key-point">
+    <strong>💡 ポイント：</strong><br>
+    配達員（Webhook）は <strong>Lステップ → 外</strong> の一方通行。<br>
+    ドア（API）は <strong>外 → Lステップ</strong> の一方通行。<br>
+    この2つを組み合わせて、初めて「往復」の自動化が成り立つ。
+  </div>
+</div>
+
+<!-- ========== 例1〜3 フロー図 ========== -->
+<div class="flows-area">
+  <div class="flows-title">実際の流れ（例1〜3）</div>
+
+  <!-- ===== 例1 ===== -->
+  <div class="flow-card">
+    <div class="flow-card-header" style="background: linear-gradient(135deg, #1976D2, #1565C0);">
+      📩 例1：お問い合わせ受付の自動化
+      <small>お客様が「請求書を再発行してほしい」と送った場合</small>
+    </div>
+    <div class="flow-card-body">
+      <div class="flow-steps">
+
+        <div class="fstep fc-green">
+          <div class="fstep-left">
+            <div class="fstep-icon">😊</div>
+            <div class="fstep-line"></div>
+          </div>
+          <div class="fstep-right">
+            <div class="fstep-who">お客様（住人）</div>
+            <div class="fstep-action">LINEでメッセージを送る</div>
+            <div class="fstep-msg green-msg">「請求書を再発行してほしい」</div>
+          </div>
+        </div>
+
+        <div class="fstep fc-orange">
+          <div class="fstep-left">
+            <div class="fstep-icon">🏃</div>
+            <div class="fstep-line"></div>
+          </div>
+          <div class="fstep-right">
+            <div class="fstep-who">配達員（Webhook転送）</div>
+            <div class="fstep-action">手紙を管理人室に届ける</div>
+            <div class="fstep-detail">「この友だちからこんな問い合わせが来ました」とGASに通知</div>
+          </div>
+        </div>
+
+        <div class="fstep fc-blue">
+          <div class="fstep-left">
+            <div class="fstep-icon">🧑‍💼</div>
+            <div class="fstep-line"></div>
+          </div>
+          <div class="fstep-right">
+            <div class="fstep-who">管理人（GAS）</div>
+            <div class="fstep-action">手紙を読んで2つの指示を出す</div>
+            <div class="fstep-detail">
+              ① 📋 スプシの部屋へ →「問い合わせ内容を記録して」<br>
+              ② 🚪 Lステップの部屋へ →「受付確認を送って」
+            </div>
+          </div>
+        </div>
+
+        <div class="fstep fc-purple">
+          <div class="fstep-left">
+            <div class="fstep-icon">🚪</div>
+            <div class="fstep-line"></div>
+          </div>
+          <div class="fstep-right">
+            <div class="fstep-who">APIドア</div>
+            <div class="fstep-action">管理人の指示書がドアを通ってLステップの部屋に入る</div>
+          </div>
+        </div>
+
+        <div class="fstep fc-purple">
+          <div class="fstep-left">
+            <div class="fstep-icon">💬</div>
+          </div>
+          <div class="fstep-right">
+            <div class="fstep-who">Lステップ</div>
+            <div class="fstep-action">お客様にLINEで自動返信</div>
+            <div class="fstep-msg purple-msg">「お問い合わせを受け付けました。担当より対応いたします」</div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="flow-result">
+        <div class="result-box result-customer">
+          <strong>😊 お客様目線</strong>
+          LINEで送ったらすぐに受付確認が届く。ちゃんと届いたんだなと安心できる。
+        </div>
+        <div class="result-box result-staff">
+          <strong>👨‍💻 社内目線</strong>
+          問い合わせが自動でスプシに記録される。対応漏れがなくなる。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 例2 ===== -->
+  <div class="flow-card">
+    <div class="flow-card-header" style="background: linear-gradient(135deg, #00838F, #006064);">
+      ✅ 例2：対応完了の自動通知
+      <small>担当者がスプシで「対応完了」にした場合</small>
+    </div>
+    <div class="flow-card-body">
+      <div class="flow-steps">
+
+        <div class="fstep fc-cyan">
+          <div class="fstep-left">
+            <div class="fstep-icon">👨‍💻</div>
+            <div class="fstep-line"></div>
+          </div>
+          <div class="fstep-right">
+            <div class="fstep-who">担当者</div>
+            <div class="fstep-action">スプシのステータスを「対応完了」に変更</div>
+            <div class="fstep-detail">請求書の再発行が終わったので、スプシに記入するだけ</div>
+          </div>
+        </div>
+
+        <div class="fstep fc-blue">
+          <div class="fstep-left">
+            <div class="fstep-icon">🧑‍💼</div>
+            <div class="fstep-line"></div>
+          </div>
+          <div class="fstep-right">
+            <div class="fstep-who">管理人（GAS）</div>
+            <div class="fstep-action">ステータス変更を検知して指示を出す</div>
+            <div class="fstep-detail">onEditトリガーで変更を自動検知し、Lステップの部屋へ「完了通知を送って」と指示</div>
+          </div>
+        </div>
+
+        <div class="fstep fc-purple">
+          <div class="fstep-left">
+            <div class="fstep-icon">🚪</div>
+            <div class="fstep-line"></div>
+          </div>
+          <div class="fstep-right">
+            <div class="fstep-who">APIドア</div>
+            <div class="fstep-action">管理人の指示がLステップの部屋に届く</div>
+          </div>
+        </div>
+
+        <div class="fstep fc-purple">
+          <div class="fstep-left">
+            <div class="fstep-icon">💬</div>
+          </div>
+          <div class="fstep-right">
+            <div class="fstep-who">Lステップ</div>
+            <div class="fstep-action">お客様にLINEで完了通知 ＋ タグ更新</div>
+            <div class="fstep-msg purple-msg">「ご対応完了のご連絡です。ご不明点があればお気軽にどうぞ」</div>
+            <div class="fstep-detail" style="margin-top: 6px;">同時に「対応済み」タグに自動更新</div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="flow-result">
+        <div class="result-box result-customer">
+          <strong>😊 お客様目線</strong>
+          対応が終わったらLINEで通知が届く。何も催促しなくていい。
+        </div>
+        <div class="result-box result-staff">
+          <strong>👨‍💻 社内目線</strong>
+          スプシに「完了」と入れるだけ。お客様へのLINE連絡は自動で飛ぶ。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 例3 ===== -->
+  <div class="flow-card">
+    <div class="flow-card-header" style="background: linear-gradient(135deg, #F57C00, #E65100);">
+      🤖 例3：よくある質問の自動対応
+      <small>お客様が「解約したいんですが」と送った場合</small>
+    </div>
+    <div class="flow-card-body">
+      <div class="flow-steps">
+
+        <div class="fstep fc-green">
+          <div class="fstep-left">
+            <div class="fstep-icon">😊</div>
+            <div class="fstep-line"></div>
+          </div>
+          <div class="fstep-right">
+            <div class="fstep-who">お客様（住人）</div>
+            <div class="fstep-action">LINEでメッセージを送る</div>
+            <div class="fstep-msg green-msg">「解約したいんですが」</div>
+          </div>
+        </div>
+
+        <div class="fstep fc-orange">
+          <div class="fstep-left">
+            <div class="fstep-icon">🏃</div>
+            <div class="fstep-line"></div>
+          </div>
+          <div class="fstep-right">
+            <div class="fstep-who">配達員（Webhook転送）</div>
+            <div class="fstep-action">手紙を管理人室に届ける</div>
+          </div>
+        </div>
+
+        <div class="fstep fc-blue">
+          <div class="fstep-left">
+            <div class="fstep-icon">🧑‍💼</div>
+            <div class="fstep-line"></div>
+          </div>
+          <div class="fstep-right">
+            <div class="fstep-who">管理人（GAS）</div>
+            <div class="fstep-action">「これはAIに聞こう」と判断してAIの部屋に転送</div>
+            <div class="fstep-detail">問い合わせ内容をもとに、AIに回答生成を依頼</div>
+          </div>
+        </div>
+
+        <div class="fstep fc-orange">
+          <div class="fstep-left">
+            <div class="fstep-icon">🤖</div>
+            <div class="fstep-line"></div>
+          </div>
+          <div class="fstep-right">
+            <div class="fstep-who">AI（専門家）</div>
+            <div class="fstep-action">回答を考えて管理人に返す</div>
+            <div class="fstep-msg orange-msg">「解約手続きの案内文」を生成</div>
+          </div>
+        </div>
+
+        <div class="fstep fc-blue">
+          <div class="fstep-left">
+            <div class="fstep-icon">🧑‍💼</div>
+            <div class="fstep-line"></div>
+          </div>
+          <div class="fstep-right">
+            <div class="fstep-who">管理人（GAS）</div>
+            <div class="fstep-action">AIの回答をLステップの部屋に渡す ＋ 社内通知も指示</div>
+            <div class="fstep-detail">
+              ① 🚪 Lステップの部屋へ →「この回答をお客様に送って」<br>
+              ② 👨‍💻 担当者の部屋へ →「解約希望の問い合わせがあったよ」
+            </div>
+          </div>
+        </div>
+
+        <div class="fstep fc-purple">
+          <div class="fstep-left">
+            <div class="fstep-icon">🚪</div>
+            <div class="fstep-line"></div>
+          </div>
+          <div class="fstep-right">
+            <div class="fstep-who">APIドア</div>
+            <div class="fstep-action">指示がLステップの部屋に届く</div>
+          </div>
+        </div>
+
+        <div class="fstep fc-purple">
+          <div class="fstep-left">
+            <div class="fstep-icon">💬</div>
+          </div>
+          <div class="fstep-right">
+            <div class="fstep-who">Lステップ</div>
+            <div class="fstep-action">お客様に自動返信 ＋ 担当者に社内通知</div>
+            <div class="fstep-msg purple-msg">
+              「解約のお手続きについてご案内します。こちらのフォームよりお申し込みください→」
+            </div>
+            <div class="fstep-detail" style="margin-top: 6px;">＋担当者にも「解約希望の問い合わせがありました」と通知</div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="flow-result">
+        <div class="result-box result-customer">
+          <strong>😊 お客様目線</strong>
+          「解約したい」と送ったら即座に案内が返ってくる。待たなくていい。
+        </div>
+        <div class="result-box result-staff">
+          <strong>👨‍💻 社内目線</strong>
+          AIが回答を自動生成。担当者には「解約希望あり」の通知だけ届く。確認して必要ならフォローするだけ。
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>
